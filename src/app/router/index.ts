@@ -9,7 +9,13 @@ const router = createRouter({
             name: "home",
             component: HomePage,
         }
-    ]
+    ],
+
+    scrollBehavior() {
+        return {
+            top: 0
+        }
+    }
 })
 
 export default router;

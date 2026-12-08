@@ -1,8 +1,8 @@
 import { createApp } from 'vue'
-import '@/assets/style.css'
-import App from './App.vue'
+import '@/app/styles/main.scss'
+import App from './app/App.vue'
 import { createPinia } from 'pinia'
-import router from './router/index.ts'
+import router from './app/router/index.ts'
 
 const app = createApp(App)
 

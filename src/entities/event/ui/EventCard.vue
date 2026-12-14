@@ -1,12 +1,25 @@
 <template>
       <article class="event-card">
         <div class="event-card__image">
-        <img :src="event.image" :alt="event.title" loading="lazy" />
+            <img
+                v-if="event.image"
+                :src="event.image"
+                :alt="event.title"
+                loading="lazy"
+            />
+
+            <div v-else class="event-card__placeholder">
+                <CalendarDays :size="40" />
+            </div>
+
+            <span class="event-card__category">
+                {{ event.category }}
+            </span>
+        </div>
 
         <span class="event-card__category">
             {{ event.category }}
         </span>
-        </div>
 
         <div class="event-card__content">
         <h3 class="event-card__title">
@@ -139,5 +152,16 @@ defineProps<{
     color: var(--color-text-secondary);
     font-size: 13px;
   }
+  
+  &__placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: var(--color-primary);
+    background: linear-gradient(135deg, #eef2ff, #e0e7ff);
+  }
 }
+
 </style>

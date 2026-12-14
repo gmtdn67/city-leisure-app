@@ -4,42 +4,16 @@
 
     <main class="events-page__container">
       <section class="events-page__heading">
-        <div>
-          <span class="events-page__eyebrow">
-            City Leisure
-          </span>
+        <span class="events-page__eyebrow">City Leisure</span>
 
-          <h1>Мероприятия</h1>
+        <h1>Мероприятия</h1>
 
-          <p>
-            Найди интересные события и запланируй новые впечатления.
-          </p>
-        </div>
+        <p>
+          Найди интересные события и запланируй новые впечатления.
+        </p>
       </section>
 
       <section class="catalog">
-        <div class="catalog__toolbar">
-          <label class="catalog__search">
-            <Search :size="19" />
-
-            <input
-              v-model="searchQuery"
-              type="search"
-              placeholder="Поиск мероприятий..."
-            />
-          </label>
-
-          <label class="catalog__sort">
-            <span>Сортировка:</span>
-
-            <select v-model="sortBy">
-              <option value="date">По дате</option>
-              <option value="price-asc">Сначала дешевле</option>
-              <option value="price-desc">Сначала дороже</option>
-            </select>
-          </label>
-        </div>
-
         <div class="catalog__layout">
           <aside class="filters">
             <div class="filters__heading">
@@ -48,27 +22,58 @@
             </div>
 
             <div class="filters__group">
-              <label for="category">Категория</label>
+              <label for="city">Город</label>
 
-              <select id="category" v-model="selectedCategory">
-                <option
-                  v-for="category in categoryOptions"
-                  :key="category"
-                  :value="category"
-                >
-                  {{ category }}
-                </option>
-              </select>
+              <input
+                id="city"
+                v-model="filters.city"
+                type="text"
+                placeholder="Например, Казань"
+              />
             </div>
 
             <div class="filters__group">
-              <label for="price">Стоимость</label>
+              <label for="dateFrom">Дата с</label>
 
-              <select id="price" v-model="selectedPrice">
-                <option value="all">Любая стоимость</option>
-                <option value="free">Бесплатные</option>
-                <option value="paid">Платные</option>
-              </select>
+              <input
+                id="dateFrom"
+                v-model="filters.dateFrom"
+                type="date"
+              />
+            </div>
+
+            <div class="filters__group">
+              <label for="dateTo">Дата по</label>
+
+              <input
+                id="dateTo"
+                v-model="filters.dateTo"
+                type="date"
+              />
+            </div>
+
+            <div class="filters__group">
+              <label for="minPrice">Цена от (₽)</label>
+
+              <input
+                id="minPrice"
+                v-model="filters.minPrice"
+                type="number"
+                min="0"
+                placeholder="0"
+              />
+            </div>
+
+            <div class="filters__group">
+              <label for="maxPrice">Цена до (₽)</label>
+
+              <input
+                id="maxPrice"
+                v-model="filters.maxPrice"
+                type="number"
+                min="0"
+                placeholder="5000"
+              />
             </div>
 
             <button
@@ -82,30 +87,80 @@
 
           <section class="results">
             <div class="results__heading">
-              <h2>Все мероприятия</h2>
+              <div>
+                <h2>Все мероприятия</h2>
+                <span>Найдено: {{ total }}</span>
+              </div>
 
-              <span>
-                Найдено: {{ filteredEvents.length }}
-              </span>
+              <label class="results__sort">
+                <span>Сортировка:</span>
+
+                <select v-model="filters.sortBy">
+                  <option value="date">По дате</option>
+                  <option value="price">По стоимости</option>
+                </select>
+
+                <select v-model="filters.sortOrder">
+                  <option value="asc">По возрастанию</option>
+                  <option value="desc">По убыванию</option>
+                </select>
+              </label>
             </div>
 
-            <div v-if="filteredEvents.length" class="results__grid">
+            <div v-if="loading" class="results__state">
+              Загружаем мероприятия...
+            </div>
+
+            <div v-else-if="error" class="results__state results__state--error">
+              <p>{{ error }}</p>
+
+              <button type="button" @click="loadEvents">
+                Повторить
+              </button>
+            </div>
+
+            <div v-else-if="cardEvents.length" class="results__grid">
               <EventCard
-                v-for="event in filteredEvents"
+                v-for="event in cardEvents"
                 :key="event.id"
                 :event="event"
               />
             </div>
 
             <div v-else class="results__empty">
-              <h3>Ничего не найдено</h3>
+              <h3>Мероприятия не найдены</h3>
 
               <p>
-                Попробуй изменить поисковый запрос или параметры фильтрации.
+                Попробуй изменить параметры фильтрации.
               </p>
 
               <button type="button" @click="resetFilters">
                 Сбросить фильтры
+              </button>
+            </div>
+
+            <div
+              v-if="!loading && !error && totalPages > 1"
+              class="pagination"
+            >
+              <button
+                type="button"
+                :disabled="page === 1"
+                @click="changePage(page - 1)"
+              >
+                Назад
+              </button>
+
+              <span>
+                Страница {{ page }} из {{ totalPages }}
+              </span>
+
+              <button
+                type="button"
+                :disabled="page === totalPages"
+                @click="changePage(page + 1)"
+              >
+                Далее
               </button>
             </div>
           </section>
@@ -116,75 +171,112 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { Search, SlidersHorizontal } from 'lucide-vue-next'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { SlidersHorizontal } from 'lucide-vue-next'
 
 import AppHeader from '@/widgets/header/ui/AppHeader.vue'
 import EventCard from '@/entities/event/ui/EventCard.vue'
 
-import { mockEvents } from '@/entities/event/model/mockEvents'
-import { categories } from '@/entities/category/model/mockCategories'
+import { eventsApi } from '@/entities/event/api/events.api'
+import { mapEventToCard } from '@/entities/event/model/event.mapper'
 
-const searchQuery = ref('')
-const selectedCategory = ref('Все категории')
-const selectedPrice = ref('all')
-const sortBy = ref('date')
+import type { EventDto } from '@/entities/event/model/api.types'
 
-const categoryOptions = computed(() => [
-  'Все категории',
-  ...categories.map((category) => category.name),
-])
+const events = ref<EventDto[]>([])
 
-const filteredEvents = computed(() => {
-  let result = [...mockEvents]
+const loading = ref(false)
+const error = ref<string | null>(null)
 
-  const query = searchQuery.value.trim().toLowerCase()
+const total = ref(0)
 
-  if (query) {
-    result = result.filter((event) =>
-      `${event.title} ${event.description} ${event.city}`
-        .toLowerCase()
-        .includes(query),
-    )
-  }
-
-  if (selectedCategory.value !== 'Все категории') {
-    result = result.filter(
-      (event) => event.category === selectedCategory.value,
-    )
-  }
-
-  if (selectedPrice.value === 'free') {
-    result = result.filter((event) => event.price === 0)
-  }
-
-  if (selectedPrice.value === 'paid') {
-    result = result.filter((event) => event.price > 0)
-  }
-
-  if (sortBy.value === 'price-asc') {
-    result.sort((a, b) => a.price - b.price)
-  }
-
-  if (sortBy.value === 'price-desc') {
-    result.sort((a, b) => b.price - a.price)
-  }
-
-  if (sortBy.value === 'date') {
-    result.sort(
-      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-    )
-  }
-
-  return result
+const filters = reactive({
+  city: '',
+  dateFrom: '',
+  dateTo: '',
+  minPrice: '',
+  maxPrice: '',
+  sortBy: 'date' as 'date' | 'price',
+  sortOrder: 'asc' as 'asc' | 'desc',
 })
 
-function resetFilters() {
-  searchQuery.value = ''
-  selectedCategory.value = 'Все категории'
-  selectedPrice.value = 'all'
-  sortBy.value = 'date'
+const page = ref(1)
+const pageSize = ref(10)
+
+const totalPages = computed(() =>
+  Math.ceil(total.value / pageSize.value),
+)
+
+const cardEvents = computed(() =>
+  events.value.map(mapEventToCard),
+)
+
+async function loadEvents() {
+  loading.value = true
+  error.value = null
+
+  try {
+    const response = await eventsApi.getAll({
+      city: filters.city.trim() || undefined,
+      dateFrom: filters.dateFrom
+        ? new Date(`${filters.dateFrom}T00:00:00`).toISOString()
+        : undefined,
+      dateTo: filters.dateTo
+        ? new Date(`${filters.dateTo}T23:59:59.999`).toISOString()
+        : undefined,
+      minPrice: filters.minPrice
+        ? Number(filters.minPrice) * 100
+        : undefined,
+      maxPrice: filters.maxPrice
+        ? Number(filters.maxPrice) * 100
+        : undefined,
+      sortBy: filters.sortBy,
+      sortOrder: filters.sortOrder,
+      page: page.value,
+      pageSize: pageSize.value,
+    })
+
+    events.value = response.items
+    total.value = response.total
+  } catch (err) {
+    console.error('Failed to load events:', err)
+
+    error.value = 'Не удалось загрузить мероприятия. Попробуйте позже.'
+    events.value = []
+    total.value = 0
+  } finally {
+    loading.value = false
+  }
 }
+
+function resetFilters() {
+  filters.city = ''
+  filters.dateFrom = ''
+  filters.dateTo = ''
+  filters.minPrice = ''
+  filters.maxPrice = ''
+  filters.sortBy = 'date'
+  filters.sortOrder = 'asc'
+
+  page.value = 1
+}
+
+function changePage(value: number) {
+  if (value < 1 || value > totalPages.value) return
+
+  page.value = value
+}
+
+watch(
+  filters,
+  () => {
+    page.value = 1
+    loadEvents()
+  },
+)
+
+watch(page, loadEvents)
+
+onMounted(loadEvents)
 </script>
 
 <style scoped lang="scss">
@@ -389,4 +481,96 @@ function resetFilters() {
     font-size: 30px;
   }
 }
+
+.filters {
+  &__group {
+    input {
+      width: 100%;
+      min-width: 0;
+      padding: 11px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--border-radius-md);
+      outline: none;
+
+      &:focus {
+        border-color: var(--color-primary);
+      }
+    }
+  }
+}
+
+.results {
+  &__heading {
+    > div {
+      display: grid;
+      gap: 8px;
+    }
+  }
+
+  &__sort {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    span {
+      color: var(--color-text-secondary);
+      font-size: 13px;
+    }
+
+    select {
+      padding: 10px;
+      background: #fff;
+      border: 1px solid var(--color-border);
+      border-radius: var(--border-radius-md);
+    }
+  }
+
+  &__state {
+    padding: 60px 20px;
+    text-align: center;
+    background: #fff;
+    border-radius: var(--border-radius-lg);
+
+    &--error {
+      color: #dc2626;
+    }
+
+    button {
+      margin-top: 12px;
+      padding: 10px 18px;
+      color: #fff;
+      background: var(--color-primary);
+      border: 0;
+      border-radius: var(--border-radius-md);
+    }
+  }
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  margin-top: 32px;
+
+  span {
+    font-size: 14px;
+    color: var(--color-text-secondary);
+  }
+
+  button {
+    padding: 10px 18px;
+    color: var(--color-primary);
+    background: #fff;
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-md);
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.4;
+    }
+  }
+}
+
 </style>

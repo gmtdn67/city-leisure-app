@@ -54,4 +54,5 @@ export interface EventsQuery {
   sortOrder?: 'asc' | 'desc'
   page?: number
   pageSize?: number
+  search?: string
 }

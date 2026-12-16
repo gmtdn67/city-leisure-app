@@ -106,6 +106,24 @@
           </aside>
 
           <section class="results">
+            <div class="catalog__search">
+              <Search :size="20" />
+
+              <input
+                v-model="filters.search"
+                type="text"
+                placeholder="Поиск мероприятий..."
+              />
+
+              <button
+                v-if="filters.search"
+                type="button"
+                @click="filters.search = ''"
+                aria-label="Очистить поиск"
+              >
+                <X :size="18" />
+              </button>
+            </div>
             <div class="results__heading">
               <div>
                 <h2>Все мероприятия</h2>
@@ -192,7 +210,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { SlidersHorizontal } from 'lucide-vue-next'
+import { Search, X, SlidersHorizontal } from 'lucide-vue-next'
 import AppHeader from '@/widgets/header/ui/AppHeader.vue'
 import EventCard from '@/entities/event/ui/EventCard.vue'
 import { eventsApi } from '@/entities/event/api/events.api'
@@ -217,7 +235,8 @@ const filters = reactive({
   maxPrice: '',
   sortBy: 'date' as 'date' | 'price',
   sortOrder: 'asc' as 'asc' | 'desc',
-  category: ''
+  category: '',
+  search: ''
 })
 
 const page = ref(1)
@@ -254,7 +273,8 @@ async function loadEvents() {
       sortOrder: filters.sortOrder,
       page: page.value,
       pageSize: pageSize.value,
-      category: filters.category || undefined
+      category: filters.category || undefined,
+      search: filters.search.trim() || undefined
     })
 
     events.value = response.items
@@ -291,6 +311,7 @@ function resetFilters() {
   filters.sortOrder = 'asc'
   filters.category = ''
   page.value = 1
+  filters.search = ''
 }
 
 function changePage(value: number) {
@@ -393,6 +414,11 @@ onMounted(() => {
     display: grid;
     grid-template-columns: 240px minmax(0, 1fr);
     gap: 30px;
+  }
+  
+  &__search {
+    min-width: 620px;
+    margin-bottom: 20px;
   }
 }
 
@@ -610,4 +636,5 @@ onMounted(() => {
   }
 }
 
+ 
 </style>

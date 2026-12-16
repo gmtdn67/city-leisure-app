@@ -33,6 +33,26 @@
             </div>
 
             <div class="filters__group">
+              <label for="category">Категория</label>
+
+              <select
+                id="category"
+                v-model="filters.category"
+                :disabled="categoriesLoading"
+              >
+                <option value="">Все категории</option>
+
+                <option
+                  v-for="category in categories"
+                  :key="category.id"
+                  :value="category.slug"
+                >
+                  {{ category.name }}
+                </option>
+              </select>
+            </div>
+
+            <div class="filters__group">
               <label for="dateFrom">Дата с</label>
 
               <input
@@ -173,17 +193,17 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { SlidersHorizontal } from 'lucide-vue-next'
-
 import AppHeader from '@/widgets/header/ui/AppHeader.vue'
 import EventCard from '@/entities/event/ui/EventCard.vue'
-
 import { eventsApi } from '@/entities/event/api/events.api'
 import { mapEventToCard } from '@/entities/event/model/event.mapper'
-
 import type { EventDto } from '@/entities/event/model/api.types'
+import { categoriesApi } from '@/entities/category/api/categories.api'
+import type { CategoryDto } from '@/entities/category/model/category.types'
 
 const events = ref<EventDto[]>([])
-
+const categories = ref<CategoryDto[]>([])
+const categoriesLoading = ref(false)
 const loading = ref(false)
 const error = ref<string | null>(null)
 
@@ -197,6 +217,7 @@ const filters = reactive({
   maxPrice: '',
   sortBy: 'date' as 'date' | 'price',
   sortOrder: 'asc' as 'asc' | 'desc',
+  category: ''
 })
 
 const page = ref(1)
@@ -233,6 +254,7 @@ async function loadEvents() {
       sortOrder: filters.sortOrder,
       page: page.value,
       pageSize: pageSize.value,
+      category: filters.category || undefined
     })
 
     events.value = response.items
@@ -248,6 +270,17 @@ async function loadEvents() {
   }
 }
 
+async function loadCategories() {
+  categoriesLoading.value = true
+ 
+  try {
+    categories.value = await categoriesApi.getAll()
+  } catch (err) {
+    console.error('Failed to load categories: ', err)
+  } finally {
+    categoriesLoading.value = false
+  }
+}
 function resetFilters() {
   filters.city = ''
   filters.dateFrom = ''
@@ -256,7 +289,7 @@ function resetFilters() {
   filters.maxPrice = ''
   filters.sortBy = 'date'
   filters.sortOrder = 'asc'
-
+  filters.category = ''
   page.value = 1
 }
 
@@ -276,7 +309,11 @@ watch(
 
 watch(page, loadEvents)
 
-onMounted(loadEvents)
+onMounted(() => {
+  loadEvents()
+  loadCategories()
+})
+
 </script>
 
 <style scoped lang="scss">
